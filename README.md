@@ -43,14 +43,25 @@ All architectural, functional, UX, and testing specifications live in [`specs/`]
 
 ## Development & Testing Quickstart
 
-> **Status:** Specification phase (implementation not started yet).
+> **Status:** Implemented (Specs 01–07 complete) and verified on JVM + Android 11 (`bigme_inknote_api30`) emulator.
 
-- **On this Linux laptop:**
-  - Pure JVM domain & layout unit tests will run directly via `./gradlew :domain:test` (instant feedback, no emulator needed).
-  - Android instrumented & UI tests can run on an **Android 11 (API 30) tablet AVD emulator** (via Android SDK Command-Line Tools + KVM) or headless via Robolectric.
+- **Pure JVM Unit & Cucumber-JVM Acceptance Tests (on Linux laptop):**
+  ```bash
+  ./gradlew :domain:test :adapters:testDebugUnitTest :app:testDebugUnitTest
+  ```
+- **Build Debug APK:**
+  ```bash
+  ./gradlew :app:assembleDebug
+  ```
+- **Android 11 Emulator / Bigme Device Instrumented Tests (MuPDF round-trip & Compose UI):**
+  ```bash
+  emulator -avd bigme_inknote_api30 &
+  ./gradlew connectedDebugAndroidTest
+  ./gradlew :app:installDebug
+  ```
 - **On the Bigme InkNote Color Lite:**
-  - Enable **Developer Options → USB Debugging** (or Wireless ADB) on the tablet.
-  - Deploy and inspect directly from the laptop with `adb`, `./gradlew installDebug`, `adb logcat`, and optionally `scrcpy` for live screen mirroring.
+  - Install `app/build/outputs/apk/debug/app-debug.apk` via `adb` (`./gradlew :app:installDebug`) or by copying the APK to your synced folder / USB storage.
+  - Use `scrcpy` and `adb logcat -s AndroidRuntime:E` when connected via ADB.
 - **Cross-platform PDF verification:**
   - Open annotated PDFs synced back through Drive on Linux (Okular / Evince / Zathura / Zotero) and macOS (Preview / Zotero) to verify highlight placement and vector ink fidelity.
 
