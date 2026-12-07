@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="128" height="128" role="img" aria-label="InkedPDF logo">
+    <!-- Adaptive background card -->
+    <rect x="4" y="4" width="100" height="100" rx="18" fill="#FFFFFF" stroke="#000000" stroke-width="2.5" />
+
+    <!-- Paper silhouette centered inside 66dp adaptive safe zone (24..84) -->
+    <path
+        fill="#FFFFFF"
+        stroke="#000000"
+        stroke-width="3.2"
+        stroke-linejoin="round"
+        d="M30,24 L66,24 L78,36 L78,84 L30,84 Z" />
+
+    <!-- Folded top-right corner -->
+    <path
+        fill="#FFFFFF"
+        stroke="#000000"
+        stroke-width="2.8"
+        stroke-linejoin="round"
+        d="M66,24 L66,36 L78,36" />
+
+    <!-- Kaleido 3 vivid yellow highlight band behind left column lines -->
+    <path
+        fill="#FFE600"
+        d="M35,45 L53,45 L53,53 L35,53 Z" />
+
+    <!-- Two-column scientific layout cues: Left Column -->
+    <path
+        fill="#000000"
+        d="M36,39 h16 v2.5 h-16 z M36,47 h16 v2.5 h-16 z M36,55 h16 v2.5 h-16 z M36,63 h16 v2.5 h-16 z M36,71 h13 v2.5 h-13 z" />
+
+    <!-- Two-column scientific layout cues: Right Column -->
+    <path
+        fill="#000000"
+        d="M56,39 h16 v2.5 h-16 z M56,47 h16 v2.5 h-16 z M56,55 h16 v2.5 h-16 z M56,63 h12 v2.5 h-12 z" />
+
+    <!-- Stylus / Ink Nib accent on bottom-right -->
+    <path
+        fill="#D90429"
+        d="M61,72 L76,57 L81,62 L66,77 Z" />
+    <path
+        fill="#000000"
+        d="M61,72 L66,77 L56,80 Z" />
+    <path
+        fill="#000000"
+        d="M76,57 L79,54 L84,59 L81,62 Z" />
+</svg>
