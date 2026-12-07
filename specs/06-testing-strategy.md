@@ -4,6 +4,17 @@
 
 Because InkedPDF's highest-risk areas are **two-column scientific paper text selection**, **coordinate accuracy across zoom/crop/devices**, **embedded PDF annotation standards compliance**, and **conflict-free E-ink input ergonomics**, the test suite is heavily weighted toward fast, deterministic automated tests backed by a dedicated scientific PDF fixture corpus—followed by structured on-device and cross-viewer verification.
 
+### 1.1 Strict TDD (Red–Green–Refactor)
+All domain logic, storage/sync-safety adapters, and UI input/state controllers follow strict **Test-Driven Development**:
+1. **Red:** Write failing unit tests specifying the exact requirement or edge case and observe the failure via Gradle (`./gradlew :domain:test`, `./gradlew :adapters:testDebugUnitTest`, `./gradlew :app:testDebugUnitTest`).
+2. **Green:** Write the minimal clean implementation required to pass the failing test.
+3. **Refactor:** Eliminate duplication, refine naming and structure, and re-run the test suite to confirm everything stays green.
+
+### 1.2 Cucumber-JVM Acceptance Tests (`.feature`)
+At the completion of each specification milestone, edge-case acceptance behaviors are formalized as executable Gherkin specifications using **Cucumber-JVM (`io.cucumber:cucumber-java:7.34.9` + `cucumber-junit:7.34.9`)**:
+- **Feature locations:** `domain/src/test/resources/features/*.feature` (core architecture, layout/crop/stroke, storage/sync safety) and `app/src/test/resources/features/*.feature` (E-ink UI & input arbitration).
+- **Execution:** Wired with Kotlin step definitions and JUnit 4 `@RunWith(Cucumber::class)` test suites so `./gradlew test` runs every `.feature` scenario automatically alongside unit tests.
+
 ## 2. Automated Test Pyramid
 
 ### 2.1 Pure JVM Unit Tests (`:domain` — `./gradlew :domain:test`)
