@@ -1,5 +1,6 @@
 package com.inkedpdf.domain.usecase
 
+import com.inkedpdf.domain.engine.StrokeSimplifier
 import com.inkedpdf.domain.model.*
 import com.inkedpdf.domain.port.PdfEnginePort
 
@@ -51,7 +52,8 @@ class ManageAnnotationsUseCase(
         strokeWidthPt: Float,
         history: AnnotationHistory,
     ): InkAnnotation {
-        val created = pdfEngine.addInk(sessionId, page, paths, color, strokeWidthPt)
+        val simplified = paths.map { StrokeSimplifier.simplify(it) }
+        val created = pdfEngine.addInk(sessionId, page, simplified, color, strokeWidthPt)
         history.record(AnnotationCommand.AddInk(created))
         return created
     }
