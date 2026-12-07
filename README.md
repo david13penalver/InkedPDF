@@ -15,8 +15,8 @@
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-000000?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/PDF%20Engine-MuPDF%201.28.5-000000?style=flat-square" alt="MuPDF 1.28.5" />
   <img src="https://img.shields.io/badge/Internet%20Permission-None-0A7E07?style=flat-square" alt="No Internet Permission" />
-  <img src="https://img.shields.io/badge/Tests-73%20passing-0A7E07?style=flat-square" alt="73 passing tests" />
-  <img src="https://img.shields.io/badge/Domain%20Line%20Coverage-66.1%25-1F6FEB?style=flat-square" alt="Domain Line Coverage 66.1%" />
+  <img src="https://img.shields.io/badge/Tests-97%20passing-0A7E07?style=flat-square" alt="97 passing tests" />
+  <img src="https://img.shields.io/badge/Domain%20Line%20Coverage-99.2%25-0A7E07?style=flat-square" alt="Domain Line Coverage 99.2%" />
   <img src="https://img.shields.io/badge/License-AGPL--3.0-D90429?style=flat-square" alt="License AGPL-3.0" />
 </p>
 
@@ -115,20 +115,20 @@ Every module is verified with unit tests, **Cucumber-JVM (`.feature`)** BDD acce
 
 | Module | Unit &amp; BDD Tests (JVM) | Android 11 Instrumented Tests | Focus Areas |
 | --- | --- | --- | --- |
-| **`:domain`** | **37 passed** (25 JUnit + 12 Cucumber scenarios) | — | Geometry, auto-crop bounds, 2-column selection, Smart Column Flow panels, stroke simplification, atomic save use cases |
+| **`:domain`** | **61 passed** (46 JUnit + 15 Cucumber scenarios) | — | Geometry, models, ports, auto-crop bounds, 2-column selection, Smart Column Flow panels, stroke simplification, annotation history, all domain use cases |
 | **`:adapters`** | **6 passed** (JUnit) | **7 passed** (`MuPdfRoundTripInstrumentedTest`) | Single-query SAF row mapping, atomic sync-safe writes, MuPDF rendering, `/Highlight` &amp; `/Ink` save/reload fidelity across 6 PDF fixtures |
 | **`:app`** | **22 passed** (14 JUnit + 8 Cucumber scenarios) | **1 passed** (`ReaderScreenUiTest`) | Library sorting &amp; caching, stylus vs. finger arbitration, rotation state stability, E-ink Compose UI |
-| **Total** | **65 JVM tests** | **8 instrumented tests** | **73 automated tests passing** |
+| **Total** | **89 JVM tests** | **8 instrumented tests** | **97 automated tests passing** |
 
 ### Measured `:domain` JaCoCo Coverage
 
-Measured across the entire `:domain` module (`./gradlew :domain:test :domain:jacocoTestReport`):
+Measured across the entire `:domain` module with **zero class exclusions**, enforced by an automated **≥ 95.0%** Gradle JaCoCo gate (`./gradlew :domain:check :domain:jacocoTestReport`):
 
-| Metric | Covered / Total | Coverage |
-| --- | --- | --- |
-| **Line Coverage** | `665 / 1,006` lines | **66.1%** |
-| **Instruction Coverage** | `4,484 / 7,567` instructions | **59.3%** |
-| **Branch Coverage** | `257 / 414` branches | **62.1%** |
+| Metric | Covered / Total | Coverage | Quality Gate |
+| --- | --- | --- | --- |
+| **Line Coverage** | `991 / 999` lines | **99.2%** | ≥ 95.0% |
+| **Instruction Coverage** | `6,872 / 6,968` instructions | **98.6%** | ≥ 95.0% |
+| **Branch Coverage** | `394 / 408` branches | **96.6%** | ≥ 95.0% |
 
 ---
 
@@ -164,8 +164,8 @@ Measured across the entire `:domain` module (`./gradlew :domain:test :domain:jac
 ### Run Tests & Coverage Locally
 
 ```bash
-# Run all JVM unit tests, Cucumber-JVM acceptance scenarios, and :domain JaCoCo coverage
-./gradlew :domain:test :domain:jacocoTestReport :adapters:testDebugUnitTest :app:testDebugUnitTest
+# Run all JVM unit tests, Cucumber-JVM acceptance scenarios, :domain JaCoCo report, and the >=95% coverage gate
+./gradlew :domain:check :domain:jacocoTestReport :adapters:testDebugUnitTest :app:testDebugUnitTest
 
 # Open the generated JaCoCo HTML coverage report
 xdg-open domain/build/reports/jacoco/test/html/index.html
@@ -197,6 +197,7 @@ All product, architectural, UX, and testing specifications are documented in [`s
 8. [08-rotation-stability-and-branding.md](specs/08-rotation-stability-and-branding.md) — Screen rotation state preservation and Kaleido 3 adaptive icon branding.
 9. [09-column-flow-readability.md](specs/09-column-flow-readability.md) — Smart Column Flow mode handling two-column prose, single-column abstracts, and full-width tables/figures/images.
 10. [10-directory-loading-optimization.md](specs/10-directory-loading-optimization.md) — Single-query `DocumentsContract` SAF projection, instant in-memory sorting, and stale-while-revalidate folder caching.
+11. [11-domain-coverage-and-quality-gate.md](specs/11-domain-coverage-and-quality-gate.md) — Automated ≥ 95% `:domain` JaCoCo coverage quality gate across line, instruction, and branch metrics.
 
 ---
 
