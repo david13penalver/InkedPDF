@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.inkedpdf.domain.model.*
 import com.inkedpdf.domain.usecase.LibraryUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,12 +31,31 @@ data class LibraryUiState(
     val isLoading: Boolean = false,
 )
 
+fun sortStorageEntries(entries: List<StorageEntry>, sortOrder: SortOrder): List<StorageEntry> {
+    if (entries.isEmpty()) return entries
+    val folders = entries.filterIsInstance<StorageEntry.Folder>()
+        .sortedBy { it.displayName.lowercase() }
+    val pdfs = entries.filterIsInstance<StorageEntry.PdfFile>().let { list ->
+        when (sortOrder) {
+            SortOrder.NAME_ASC -> list.sortedBy { it.displayName.lowercase() }
+            SortOrder.MODIFIED_DESC -> list.sortedByDescending { it.lastModifiedEpochMs }
+        }
+    }
+    return folders + pdfs
+}
+
 class LibraryViewModel(
     private val libraryUseCase: LibraryUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+
+    private val folderCache = object : LinkedHashMap<String, List<StorageEntry>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<StorageEntry>>): Boolean =
+            size > MAX_CACHED_FOLDERS
+    }
+    private var loadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -60,9 +80,12 @@ class LibraryViewModel(
         } else {
             SortOrder.NAME_ASC
         }
-        _uiState.update { it.copy(sortOrder = next) }
-        val current = _uiState.value.breadcrumbs.lastOrNull() ?: return
-        loadFolder(current.folderRef, _uiState.value.breadcrumbs)
+        _uiState.update { state ->
+            state.copy(
+                sortOrder = next,
+                currentEntries = sortStorageEntries(state.currentEntries, next),
+            )
+        }
     }
 
     fun addRootFolder(uriOrPath: String, displayName: String, isSafUri: Boolean) {
@@ -94,7 +117,8 @@ class LibraryViewModel(
         val crumbs = _uiState.value.breadcrumbs
         if (crumbs.isEmpty()) return false
         if (crumbs.size == 1) {
-            _uiState.update { it.copy(breadcrumbs = emptyList(), currentEntries = emptyList()) }
+            loadJob?.cancel()
+            _uiState.update { it.copy(breadcrumbs = emptyList(), currentEntries = emptyList(), isLoading = false) }
             return true
         }
         val parentCrumbs = crumbs.dropLast(1)
@@ -103,14 +127,43 @@ class LibraryViewModel(
     }
 
     fun navigateToRoots() {
-        _uiState.update { it.copy(breadcrumbs = emptyList(), currentEntries = emptyList()) }
+        loadJob?.cancel()
+        _uiState.update { it.copy(breadcrumbs = emptyList(), currentEntries = emptyList(), isLoading = false) }
     }
 
     private fun loadFolder(folderRef: FolderRef, breadcrumbs: List<FolderBreadcrumb>) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val cached = folderCache[folderRef.uriOrPath]
+        if (cached != null) {
+            _uiState.update { state ->
+                state.copy(
+                    isLoading = false,
+                    breadcrumbs = breadcrumbs,
+                    currentEntries = sortStorageEntries(cached, state.sortOrder),
+                )
+            }
+        } else {
             _uiState.update { it.copy(isLoading = true, breadcrumbs = breadcrumbs) }
-            val entries = libraryUseCase.listEntries(folderRef, _uiState.value.sortOrder)
-            _uiState.update { it.copy(isLoading = false, currentEntries = entries) }
         }
+
+        loadJob = viewModelScope.launch {
+            val entries = libraryUseCase.listEntries(folderRef, _uiState.value.sortOrder)
+            folderCache[folderRef.uriOrPath] = entries
+            val activeUri = _uiState.value.breadcrumbs.lastOrNull()?.folderRef?.uriOrPath
+            if (activeUri == folderRef.uriOrPath) {
+                val sorted = sortStorageEntries(entries, _uiState.value.sortOrder)
+                _uiState.update { state ->
+                    if (state.currentEntries == sorted && !state.isLoading) {
+                        state
+                    } else {
+                        state.copy(isLoading = false, currentEntries = sorted)
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val MAX_CACHED_FOLDERS = 24
     }
 }

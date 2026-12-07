@@ -42,6 +42,7 @@ All architectural, functional, UX, and testing specifications live in [`specs/`]
 7. [07-development-roadmap.md](specs/07-development-roadmap.md) — Phased delivery milestones from scaffold to on-device polish.
 8. [08-rotation-stability-and-branding.md](specs/08-rotation-stability-and-branding.md) — Screen rotation stability fix and Kaleido 3–friendly app logo & adaptive icon branding.
 9. [09-column-flow-readability.md](specs/09-column-flow-readability.md) — Smart Column Flow mode handling two-column prose, single-column abstracts, and full-width tables/figures/images.
+10. [10-directory-loading-optimization.md](specs/10-directory-loading-optimization.md) — Single-query `DocumentsContract` SAF projection, instant in-memory sorting, and stale-while-revalidate folder caching.
 
 ## Development & Testing Quickstart
 

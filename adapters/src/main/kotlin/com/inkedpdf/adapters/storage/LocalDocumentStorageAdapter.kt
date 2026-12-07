@@ -3,6 +3,7 @@ package com.inkedpdf.adapters.storage
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.inkedpdf.adapters.db.RootFolderDao
 import com.inkedpdf.adapters.db.RootFolderEntity
@@ -67,38 +68,49 @@ class LocalDocumentStorageAdapter(
             if (!folderRef.isSafUri) {
                 return@withContext filesystemGateway.listEntries(folderRef.uriOrPath, sortOrder)
             }
-            val uri = Uri.parse(folderRef.uriOrPath)
-            val docTree = DocumentFile.fromTreeUri(context, uri) ?: return@withContext emptyList()
-            val children = docTree.listFiles().filter { !(it.name ?: "").startsWith(".") }
+            val treeUri = Uri.parse(folderRef.uriOrPath)
+            val parentDocId = if (DocumentsContract.isDocumentUri(context, treeUri)) {
+                DocumentsContract.getDocumentId(treeUri)
+            } else {
+                DocumentsContract.getTreeDocumentId(treeUri)
+            }
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
 
-            val folders = children.filter { it.isDirectory }.map { sub ->
-                StorageEntry.Folder(
-                    displayName = sub.name ?: "Folder",
-                    uriOrPath = sub.uri.toString(),
-                    isSafUri = true,
-                    lastModifiedEpochMs = sub.lastModified(),
-                )
-            }
-            val pdfs = children.filter {
-                it.isFile && (it.name?.endsWith(".pdf", ignoreCase = true) == true || it.type == "application/pdf")
-            }.map { pdf ->
-                val uriStr = pdf.uri.toString()
-                StorageEntry.PdfFile(
-                    documentId = DocumentId("saf:${DirectFilesystemGateway.sha256Hex(uriStr)}"),
-                    displayName = pdf.name ?: "document.pdf",
-                    uriOrPath = uriStr,
-                    isSafUri = true,
-                    lastModifiedEpochMs = pdf.lastModified(),
-                    sizeBytes = pdf.length(),
-                )
-            }
+            val rows = ArrayList<SafDocumentRow>()
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val modCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
 
-            val sortedFolders = folders.sortedBy { it.displayName.lowercase() }
-            val sortedPdfs = when (sortOrder) {
-                SortOrder.NAME_ASC -> pdfs.sortedBy { it.displayName.lowercase() }
-                SortOrder.MODIFIED_DESC -> pdfs.sortedByDescending { it.lastModifiedEpochMs }
-            }
-            sortedFolders + sortedPdfs
+                while (cursor.moveToNext()) {
+                    val docId = if (idCol >= 0 && !cursor.isNull(idCol)) cursor.getString(idCol) else continue
+                    val name = if (nameCol >= 0 && !cursor.isNull(nameCol)) cursor.getString(nameCol) else ""
+                    val mime = if (mimeCol >= 0 && !cursor.isNull(mimeCol)) cursor.getString(mimeCol) else null
+                    val mod = if (modCol >= 0 && !cursor.isNull(modCol)) cursor.getLong(modCol) else 0L
+                    val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
+                    val childUriStr = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString()
+
+                    rows += SafDocumentRow(
+                        documentId = docId,
+                        displayName = name,
+                        mimeType = mime,
+                        lastModifiedEpochMs = mod,
+                        sizeBytes = size,
+                        childUriString = childUriStr,
+                    )
+                }
+            } ?: return@withContext emptyList()
+
+            SafRowMapper.mapAndSort(rows, sortOrder)
         }
 
     override suspend fun prepareLocalFile(documentRef: DocumentRef): Result<LocalWorkingCopy> =
