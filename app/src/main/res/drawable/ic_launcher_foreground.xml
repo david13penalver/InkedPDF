@@ -1,0 +1,48 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Paper silhouette centered inside 66dp adaptive safe zone (24..84) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M30,24 L66,24 L78,36 L78,84 L30,84 Z" />
+
+    <!-- Folded top-right corner -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.8"
+        android:strokeLineJoin="round"
+        android:pathData="M66,24 L66,36 L78,36" />
+
+    <!-- Kaleido 3 vivid yellow highlight band behind left column lines -->
+    <path
+        android:fillColor="#FFE600"
+        android:pathData="M35,45 L53,45 L53,53 L35,53 Z" />
+
+    <!-- Two-column scientific layout cues: Left Column -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M36,39 h16 v2.5 h-16 z M36,47 h16 v2.5 h-16 z M36,55 h16 v2.5 h-16 z M36,63 h16 v2.5 h-16 z M36,71 h13 v2.5 h-13 z" />
+
+    <!-- Two-column scientific layout cues: Right Column -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M56,39 h16 v2.5 h-16 z M56,47 h16 v2.5 h-16 z M56,55 h16 v2.5 h-16 z M56,63 h12 v2.5 h-12 z" />
+
+    <!-- Stylus / Ink Nib accent on bottom-right -->
+    <path
+        android:fillColor="#D90429"
+        android:pathData="M61,72 L76,57 L81,62 L66,77 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M61,72 L66,77 L56,80 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M76,57 L79,54 L84,59 L81,62 Z" />
+</vector>

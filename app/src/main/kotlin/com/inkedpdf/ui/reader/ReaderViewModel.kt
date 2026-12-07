@@ -105,7 +105,10 @@ class ReaderViewModel(
         }
     }
 
-    fun open(documentRef: DocumentRef) {
+    fun open(documentRef: DocumentRef, forceReload: Boolean = false) {
+        if (!forceReload && currentDocRef?.id == documentRef.id && currentSession != null) {
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, documentTitle = documentRef.displayName) }
             closeSessionInternal()
@@ -151,6 +154,26 @@ class ReaderViewModel(
         viewportW = widthPx
         viewportH = heightPx
         if (changed && currentSession != null) {
+            _uiState.update { s ->
+                val resetPan = s.userZoom <= 1.01f
+                val updatedTransform = ViewportTransform.create(
+                    pageSize = s.pageSize,
+                    cropBox = s.activeCropBox,
+                    viewportWidthPx = widthPx,
+                    viewportHeightPx = heightPx,
+                    userZoom = s.userZoom,
+                    panOffsetX = if (resetPan) 0f else s.panOffsetX,
+                    panOffsetY = if (resetPan) 0f else s.panOffsetY,
+                )
+                s.copy(
+                    previewHighlightQuads = emptyList(),
+                    previewInkPoints = emptyList(),
+                    selectedHighlight = null,
+                    panOffsetX = if (resetPan) 0f else s.panOffsetX,
+                    panOffsetY = if (resetPan) 0f else s.panOffsetY,
+                    viewportTransform = updatedTransform,
+                )
+            }
             loadCurrentPage()
         }
     }
@@ -482,7 +505,7 @@ class ReaderViewModel(
                         sourceSizeBytes = res.newSizeBytes,
                     )
                     if (resolution == ConflictResolution.DISCARD_AND_RELOAD) {
-                        open(docRef)
+                        open(docRef, forceReload = true)
                         return@launch
                     }
                     _uiState.update {

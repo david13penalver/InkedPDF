@@ -96,6 +96,71 @@ class ReaderViewModelTest {
         assertFalse(vm.uiState.value.hasUnsavedChanges)
     }
 
+    @Test
+    fun `re-opening the same document without forceReload is idempotent and preserves session state`() = runTest {
+        val docRef = DocumentRef(DocumentId("d1"), "/tmp/a.pdf", "a.pdf", false)
+        val vm = createViewModel(pageCount = 5)
+        vm.open(docRef)
+        advanceUntilIdle()
+
+        vm.setViewportSize(1860, 2480)
+        vm.nextPage()
+        vm.nextPage()
+        advanceUntilIdle()
+        vm.commitInkScreenStroke(listOf(ScreenPoint(100f, 100f), ScreenPoint(220f, 160f)))
+        runCurrent()
+
+        assertEquals(2, vm.uiState.value.currentPageIndex)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
+        assertTrue(vm.uiState.value.canUndo)
+
+        // Simulate Activity config change calling open() again with the same intent DocumentRef
+        vm.open(docRef, forceReload = false)
+        runCurrent()
+
+        assertEquals(2, vm.uiState.value.currentPageIndex)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
+        assertTrue(vm.uiState.value.canUndo)
+        assertEquals(1, vm.uiState.value.pageAnnotations.size)
+
+        // Explicit forceReload resets the session
+        vm.open(docRef, forceReload = true)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.hasUnsavedChanges)
+        assertFalse(vm.uiState.value.canUndo)
+    }
+
+    @Test
+    fun `viewport rotation from portrait to landscape clears previews and preserves page, crop, and annotations`() = runTest {
+        val vm = createViewModel(pageCount = 4)
+        vm.open(DocumentRef(DocumentId("d1"), "/tmp/a.pdf", "a.pdf", false))
+        advanceUntilIdle()
+
+        vm.setViewportSize(1860, 2480)
+        vm.nextPage()
+        vm.toggleAutoCrop()
+        advanceUntilIdle()
+        vm.commitInkScreenStroke(listOf(ScreenPoint(120f, 120f), ScreenPoint(200f, 180f)))
+        runCurrent()
+        vm.updateInkPreview(listOf(ScreenPoint(300f, 300f), ScreenPoint(350f, 340f)))
+
+        assertEquals(1, vm.uiState.value.currentPageIndex)
+        assertFalse(vm.uiState.value.autoCropEnabled)
+        assertEquals(2, vm.uiState.value.previewInkPoints.size)
+
+        // Rotate to landscape
+        vm.setViewportSize(2480, 1860)
+        runCurrent()
+
+        assertEquals(1, vm.uiState.value.currentPageIndex)
+        assertFalse(vm.uiState.value.autoCropEnabled)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
+        assertEquals(1, vm.uiState.value.pageAnnotations.size)
+        assertTrue("Transient preview must clear on rotation", vm.uiState.value.previewInkPoints.isEmpty())
+        assertEquals(2480f, vm.uiState.value.viewportTransform?.viewportWidthPx ?: 0f, 0.1f)
+        assertEquals(1860f, vm.uiState.value.viewportTransform?.viewportHeightPx ?: 0f, 0.1f)
+    }
+
     private fun createViewModel(
         pageCount: Int,
         readingStatePort: InMemoryReadingStatePort = InMemoryReadingStatePort(),

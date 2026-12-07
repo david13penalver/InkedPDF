@@ -40,6 +40,8 @@ All architectural, functional, UX, and testing specifications live in [`specs/`]
 5. [05-storage-and-sync-safety.md](specs/05-storage-and-sync-safety.md) — Android 11 local folder access, third-party Drive sync coexistence, atomic saves, and conflict detection.
 6. [06-testing-strategy.md](specs/06-testing-strategy.md) — Unit tests, two-column scientific PDF test corpus, MuPDF round-trip verification, Compose UI tests, and cross-viewer QA.
 7. [07-development-roadmap.md](specs/07-development-roadmap.md) — Phased delivery milestones from scaffold to on-device polish.
+8. [08-rotation-stability-and-branding.md](specs/08-rotation-stability-and-branding.md) — Screen rotation stability fix and Kaleido 3–friendly app logo & adaptive icon branding.
+9. [09-column-flow-readability.md](specs/09-column-flow-readability.md) — Smart Column Flow mode handling two-column prose, single-column abstracts, and full-width tables/figures/images.
 
 ## Development & Testing Quickstart
 

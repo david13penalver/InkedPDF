@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,8 +70,13 @@ class MainActivity : ComponentActivity() {
                 val settingsVm: SettingsViewModel = viewModel(factory = factory)
                 activeReaderViewModel = readerVm
 
-                var route by remember {
-                    mutableStateOf(if (initialIntentDoc != null) AppRoute.READER else AppRoute.LIBRARY)
+                var routeName by rememberSaveable {
+                    mutableStateOf((if (initialIntentDoc != null) AppRoute.READER else AppRoute.LIBRARY).name)
+                }
+                var route = AppRoute.valueOf(routeName)
+                fun navigateTo(target: AppRoute) {
+                    routeName = target.name
+                    route = target
                 }
                 currentRoute = route
 
@@ -102,7 +108,7 @@ class MainActivity : ComponentActivity() {
                             onSelectTab = libraryVm::selectTab,
                             onToggleSort = libraryVm::toggleSortOrder,
                             onPickSafFolder = { folderPicker.launch(null) },
-                            onOpenSettings = { route = AppRoute.SETTINGS },
+                            onOpenSettings = { navigateTo(AppRoute.SETTINGS) },
                             onOpenRootFolder = libraryVm::openRootFolder,
                             onRemoveRootFolder = libraryVm::removeRootFolder,
                             onOpenSubfolder = libraryVm::openSubfolder,
@@ -110,7 +116,7 @@ class MainActivity : ComponentActivity() {
                             onNavigateToRoots = libraryVm::navigateToRoots,
                             onOpenDocument = { ref ->
                                 readerVm.open(ref)
-                                route = AppRoute.READER
+                                navigateTo(AppRoute.READER)
                             },
                         )
                     }
@@ -120,7 +126,7 @@ class MainActivity : ComponentActivity() {
                             state = readerState,
                             onBack = {
                                 readerVm.onAppBackgrounded()
-                                route = AppRoute.LIBRARY
+                                navigateTo(AppRoute.LIBRARY)
                             },
                             onToggleAutoCrop = readerVm::toggleAutoCrop,
                             onUndo = readerVm::undo,
@@ -172,7 +178,7 @@ class MainActivity : ComponentActivity() {
                             onToggleHardwareKeys = settingsVm::setHardwareKeyPagination,
                             onSelectDefaultTool = settingsVm::setDefaultTool,
                             onAdjustHighlightOpacity = settingsVm::setHighlightOpacity,
-                            onBack = { route = AppRoute.LIBRARY },
+                            onBack = { navigateTo(AppRoute.LIBRARY) },
                         )
                     }
                 }
@@ -182,7 +188,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        activeReaderViewModel?.onAppBackgrounded()
+        if (!isChangingConfigurations) {
+            activeReaderViewModel?.onAppBackgrounded()
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
