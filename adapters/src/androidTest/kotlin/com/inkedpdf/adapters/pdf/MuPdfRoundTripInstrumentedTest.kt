@@ -298,4 +298,48 @@ class MuPdfRoundTripInstrumentedTest {
             engine.close(session.sessionId)
         }
     }
+
+    @Test
+    fun saveFullWritesValidCompressedPdfWithAnnotations() = runBlocking {
+        val pdf = File(tempFolder.root, "two_col_standard_full_save.pdf")
+        SyntheticScientificPdfGenerator.generateTwoColStandard(pdf)
+        val outFile = File(tempFolder.root, "two_col_standard_saved_full.pdf")
+
+        val engine = MuPdfEngineAdapter()
+        val session = engine.open(refFor(pdf), LocalWorkingCopy(pdf.absolutePath, 1L, pdf.length())).getOrThrow()
+        try {
+            val layout = engine.extractPageText(session.sessionId, PageNumber(0))
+            val firstLine = layout.blocks.flatMap { it.lines }.first()
+            engine.addHighlight(
+                sessionId = session.sessionId,
+                page = PageNumber(0),
+                quads = listOf(Quad.fromRect(firstLine.bbox)),
+                color = HighlightColor.YELLOW,
+                extractedText = firstLine.text,
+                opacity = 0.42f,
+            )
+            engine.addInk(
+                sessionId = session.sessionId,
+                page = PageNumber(0),
+                paths = listOf(InkPath(listOf(PdfPoint(40f, 40f), PdfPoint(90f, 70f)))),
+                color = InkColor.RED,
+                strokeWidthPt = StrokeWidth.MEDIUM.widthPt,
+            )
+
+            engine.saveFull(session.sessionId, outFile.absolutePath).getOrThrow()
+            assertTrue(engine.verifyPdfIntegrity(outFile.absolutePath, expectedPageCount = 1))
+        } finally {
+            engine.close(session.sessionId)
+        }
+
+        val session2 = engine.open(refFor(outFile), LocalWorkingCopy(outFile.absolutePath, 1L, outFile.length()))
+            .getOrThrow()
+        try {
+            val reloaded = engine.getAnnotations(session2.sessionId, PageNumber(0))
+            assertEquals(1, reloaded.filterIsInstance<HighlightAnnotation>().size)
+            assertEquals(1, reloaded.filterIsInstance<InkAnnotation>().size)
+        } finally {
+            engine.close(session2.sessionId)
+        }
+    }
 }

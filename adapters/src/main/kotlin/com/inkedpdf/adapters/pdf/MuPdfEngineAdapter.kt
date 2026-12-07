@@ -523,7 +523,11 @@ class MuPdfEngineAdapter(
             runCatching {
                 val entry = requireSession(sessionId)
                 val pdfDoc = entry.pdfDocument ?: error("Not a PDFDocument")
-                pdfDoc.save(outputPath, "garbage=3,deflate")
+                try {
+                    pdfDoc.save(outputPath, "garbage=3,compress")
+                } catch (_: Exception) {
+                    pdfDoc.save(outputPath, "")
+                }
             }
         }
 

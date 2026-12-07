@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
                             onDeleteSelectedHighlight = readerVm::deleteSelectedHighlight,
                             onDismissSelectedHighlight = readerVm::dismissSelectedHighlight,
                             onLoadAllAnnotations = readerVm::loadAllAnnotationsSummary,
+                            onDismissError = readerVm::dismissError,
                             buildHighlightsMarkdown = readerVm::buildHighlightsMarkdown,
                         )
                     }

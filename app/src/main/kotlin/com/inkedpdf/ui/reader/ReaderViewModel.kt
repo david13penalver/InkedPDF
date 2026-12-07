@@ -566,7 +566,14 @@ class ReaderViewModel(
         autoSaveJob?.cancel()
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, saveStatusText = "Saving…", conflictPrompt = null) }
+            _uiState.update {
+                it.copy(
+                    isSaving = true,
+                    saveStatusText = "Saving…",
+                    conflictPrompt = null,
+                    errorMessage = null,
+                )
+            }
             when (val res = saveDocumentUseCase.save(session, docRef, resolution)) {
                 is CommitResult.Success -> {
                     currentSession = session.copy(
@@ -609,6 +616,10 @@ class ReaderViewModel(
 
     fun dismissConflictPrompt() {
         _uiState.update { it.copy(conflictPrompt = null) }
+    }
+
+    fun dismissError() {
+        _uiState.update { it.copy(errorMessage = null) }
     }
 
     fun onAppBackgrounded() {

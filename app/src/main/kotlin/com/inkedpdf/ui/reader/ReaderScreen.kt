@@ -60,6 +60,7 @@ fun ReaderScreen(
     onDeleteSelectedHighlight: () -> Unit,
     onDismissSelectedHighlight: () -> Unit,
     onLoadAllAnnotations: () -> Unit,
+    onDismissError: () -> Unit = {},
     buildHighlightsMarkdown: () -> String,
 ) {
     var showDrawer by remember { mutableStateOf(false) }
@@ -359,15 +360,23 @@ fun ReaderScreen(
         }
 
         if (state.errorMessage != null) {
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 72.dp, start = 16.dp, end = 16.dp)
                     .background(EInkColors.Background)
                     .border(2.dp, EInkColors.Foreground)
                     .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(state.errorMessage, color = EInkColors.Foreground, fontWeight = FontWeight.Bold)
+                Text(
+                    text = state.errorMessage,
+                    color = EInkColors.Foreground,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                EInkButton(text = "✕", onClick = onDismissError, minHeight = 34.dp)
             }
         }
     }
