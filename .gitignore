@@ -1,0 +1,22 @@
+# Gradle & Build
+.gradle/
+build/
+**/build/
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Local config
+local.properties
+
+# IDE
+*.iml
+.idea/
+.DS_Store
+*.swp
+*~
+
+# Profiling / captures
+*.hprof
+captures/
