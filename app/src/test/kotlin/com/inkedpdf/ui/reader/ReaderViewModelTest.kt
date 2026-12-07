@@ -161,6 +161,52 @@ class ReaderViewModelTest {
         assertEquals(1860f, vm.uiState.value.viewportTransform?.viewportHeightPx ?: 0f, 0.1f)
     }
 
+    @Test
+    fun `column flow mode steps panels within page and wraps cleanly across page boundaries`() = runTest {
+        val readingStatePort = InMemoryReadingStatePort()
+        val storage = FakeStoragePort()
+        val pdfEngine = FakeTwoColPdfEnginePort(pages = 2)
+        val prefs = FakePreferencesPort()
+        val vm = ReaderViewModel(
+            openDocumentUseCase = OpenDocumentUseCase(storage, pdfEngine, readingStatePort, prefs),
+            renderPageUseCase = RenderPageUseCase(pdfEngine),
+            selectTextUseCase = SelectTextUseCase(pdfEngine),
+            manageAnnotationsUseCase = ManageAnnotationsUseCase(pdfEngine),
+            computeAutoCropUseCase = ComputeAutoCropUseCase(pdfEngine),
+            computeReadingPanelsUseCase = ComputeReadingPanelsUseCase(pdfEngine),
+            saveDocumentUseCase = SaveDocumentUseCase(pdfEngine, storage),
+            preferencesPort = prefs,
+        )
+
+        vm.open(DocumentRef(DocumentId("d-col"), "/tmp/two_col.pdf", "two_col.pdf", false))
+        advanceUntilIdle()
+        vm.setViewportSize(1860, 2480)
+        advanceUntilIdle()
+
+        vm.toggleViewMode()
+        advanceUntilIdle()
+
+        assertEquals(ReadingViewMode.COLUMN_FLOW, vm.uiState.value.viewMode)
+        assertEquals(ReadingViewMode.COLUMN_FLOW, readingStatePort.getState(DocumentId("d-col"))?.viewMode)
+        val panelCountP0 = vm.uiState.value.panels.size
+        assertTrue("Expected multiple panels for 2-col page, got $panelCountP0", panelCountP0 >= 3)
+        assertEquals(0, vm.uiState.value.currentPanelIndex)
+
+        // Step through all panels on page 0 -> wraps to page 1 panel 0
+        repeat(panelCountP0) {
+            vm.nextPage()
+            advanceUntilIdle()
+        }
+        assertEquals(1, vm.uiState.value.currentPageIndex)
+        assertEquals(0, vm.uiState.value.currentPanelIndex)
+
+        // Prev from page 1 panel 0 wraps back to page 0 last panel
+        vm.prevPage()
+        advanceUntilIdle()
+        assertEquals(0, vm.uiState.value.currentPageIndex)
+        assertEquals(panelCountP0 - 1, vm.uiState.value.currentPanelIndex)
+    }
+
     private fun createViewModel(
         pageCount: Int,
         readingStatePort: InMemoryReadingStatePort = InMemoryReadingStatePort(),
@@ -174,9 +220,48 @@ class ReaderViewModelTest {
             selectTextUseCase = SelectTextUseCase(pdfEngine),
             manageAnnotationsUseCase = ManageAnnotationsUseCase(pdfEngine),
             computeAutoCropUseCase = ComputeAutoCropUseCase(pdfEngine),
+            computeReadingPanelsUseCase = ComputeReadingPanelsUseCase(pdfEngine),
             saveDocumentUseCase = SaveDocumentUseCase(pdfEngine, storage),
             preferencesPort = prefs,
         )
+    }
+
+    private class FakeTwoColPdfEnginePort(private val pages: Int) : PdfEnginePort {
+        override suspend fun open(documentRef: DocumentRef, workingCopy: LocalWorkingCopy) = Result.success(
+            OpenSession(SessionId("s2"), DocumentHandle(documentRef.id, documentRef.displayName, pages, 1000L), workingCopy.localPath, 1000L, 500L),
+        )
+        override suspend fun close(sessionId: SessionId) = Unit
+        override suspend fun getPageMetrics(sessionId: SessionId, page: PageNumber) = PageMetrics(page, PdfSize(612f, 792f))
+        override suspend fun renderPage(sessionId: SessionId, page: PageNumber, cropBox: CropBox?, targetWidthPx: Int, targetHeightPx: Int, clipNormalized: PdfRect?, renderAnnotations: Boolean) =
+            object : RenderedPageBitmap {
+                override val widthPx = targetWidthPx
+                override val heightPx = targetHeightPx
+                override val nativeHandle: Any = Unit
+            }
+        override suspend fun extractPageText(sessionId: SessionId, page: PageNumber): PageTextLayout {
+            fun mkLine(txt: String, l: Float, t: Float, r: Float, b: Float): TextLine {
+                val cw = (r - l) / txt.length
+                val chars = txt.mapIndexed { i, c ->
+                    val rect = PdfRect(l + i * cw, t, l + (i + 1) * cw, b)
+                    TextChar(c, Quad.fromRect(rect), rect)
+                }
+                return TextLine(txt, PdfRect(l, t, r, b), chars)
+            }
+            val abs = TextBlock(1, PdfRect(54f, 60f, 558f, 105f), listOf(mkLine("Abstract spanning page width.", 54f, 60f, 558f, 105f)))
+            val left = TextBlock(2, PdfRect(54f, 140f, 290f, 680f), (0..18).map { i -> mkLine("Left $i", 54f, 140f + i * 28f, 290f, 155f + i * 28f) })
+            val right = TextBlock(3, PdfRect(322f, 140f, 558f, 680f), (0..18).map { i -> mkLine("Right $i", 322f, 140f + i * 28f, 558f, 155f + i * 28f) })
+            return PageTextLayout(page, PdfSize(612f, 792f), listOf(abs, left, right))
+        }
+        override suspend fun detectContentBounds(sessionId: SessionId, page: PageNumber) = PdfRect(54f, 60f, 558f, 700f)
+        override suspend fun getOutline(sessionId: SessionId) = emptyList<OutlineItem>()
+        override suspend fun getAnnotations(sessionId: SessionId, page: PageNumber) = emptyList<PageAnnotation>()
+        override suspend fun addHighlight(sessionId: SessionId, page: PageNumber, quads: List<Quad>, color: HighlightColor, extractedText: String, opacity: Float) = error("unused")
+        override suspend fun updateHighlightColor(sessionId: SessionId, page: PageNumber, id: AnnotationId, color: HighlightColor, opacity: Float) = Unit
+        override suspend fun addInk(sessionId: SessionId, page: PageNumber, paths: List<InkPath>, color: InkColor, strokeWidthPt: Float) = error("unused")
+        override suspend fun deleteAnnotation(sessionId: SessionId, page: PageNumber, id: AnnotationId) = Unit
+        override suspend fun saveIncremental(sessionId: SessionId, outputPath: String) = Result.success(Unit)
+        override suspend fun saveFull(sessionId: SessionId, outputPath: String) = Result.success(Unit)
+        override suspend fun verifyPdfIntegrity(path: String, expectedPageCount: Int) = true
     }
 
     private class InMemoryReadingStatePort : ReadingStatePort {

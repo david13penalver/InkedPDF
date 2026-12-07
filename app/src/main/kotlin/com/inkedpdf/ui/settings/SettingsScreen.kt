@@ -23,6 +23,7 @@ fun SettingsScreen(
     hasAllFilesAccess: Boolean,
     onRequestAllFilesAccess: () -> Unit,
     onToggleDefaultAutoCrop: (Boolean) -> Unit,
+    onSelectDefaultViewMode: (ReadingViewMode) -> Unit,
     onToggleAllowFingerDrawing: (Boolean) -> Unit,
     onToggleTwoFingerSwipe: (Boolean) -> Unit,
     onToggleHardwareKeys: (Boolean) -> Unit,
@@ -66,6 +67,33 @@ fun SettingsScreen(
                 checked = settings.defaultAutoCrop,
                 onToggle = { onToggleDefaultAutoCrop(!settings.defaultAutoCrop) },
             )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, EInkColors.Foreground)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Default Reading View", color = EInkColors.Foreground, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    text = "Column Flow zooms into two-column prose while keeping abstracts, tables, and figures full-width.",
+                    color = EInkColors.SecondaryBorder,
+                    fontSize = 13.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EInkButton(
+                        text = "Page",
+                        selected = settings.defaultViewMode == ReadingViewMode.PAGE,
+                        onClick = { onSelectDefaultViewMode(ReadingViewMode.PAGE) },
+                    )
+                    EInkButton(
+                        text = "Column Flow",
+                        selected = settings.defaultViewMode == ReadingViewMode.COLUMN_FLOW,
+                        onClick = { onSelectDefaultViewMode(ReadingViewMode.COLUMN_FLOW) },
+                    )
+                }
+            }
 
             SettingsToggleRow(
                 title = "Allow Finger Drawing in Draw Mode",

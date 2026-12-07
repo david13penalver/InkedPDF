@@ -35,10 +35,15 @@ class OpenDocumentUseCase(
         val session: OpenSession,
         val initialPage: PageNumber,
         val autoCropEnabled: Boolean,
+        val viewMode: ReadingViewMode,
         val outline: List<OutlineItem>,
     )
 
-    suspend fun open(documentRef: DocumentRef, defaultAutoCrop: Boolean): Result<OpenedDocument> {
+    suspend fun open(
+        documentRef: DocumentRef,
+        defaultAutoCrop: Boolean,
+        defaultViewMode: ReadingViewMode = ReadingViewMode.PAGE,
+    ): Result<OpenedDocument> {
         val workingCopyResult = storagePort.prepareLocalFile(documentRef)
         val workingCopy = workingCopyResult.getOrElse { return Result.failure(it) }
 
@@ -49,6 +54,7 @@ class OpenDocumentUseCase(
         val maxPageIdx = (session.handle.pageCount - 1).coerceAtLeast(0)
         val initialIdx = (savedState?.lastPageIndex ?: 0).coerceIn(0, maxPageIdx)
         val autoCrop = savedState?.autoCropEnabled ?: defaultAutoCrop
+        val viewMode = savedState?.viewMode ?: defaultViewMode
 
         // Record opening in Room only (never touches PDF file on disk!)
         readingStatePort.upsertState(
@@ -61,6 +67,7 @@ class OpenDocumentUseCase(
                 totalPages = session.handle.pageCount,
                 autoCropEnabled = autoCrop,
                 lastOpenedEpochMs = System.currentTimeMillis(),
+                viewMode = viewMode,
             ),
         )
 
@@ -70,6 +77,7 @@ class OpenDocumentUseCase(
                 session = session,
                 initialPage = PageNumber(initialIdx),
                 autoCropEnabled = autoCrop,
+                viewMode = viewMode,
                 outline = outline,
             ),
         )
@@ -80,6 +88,7 @@ class OpenDocumentUseCase(
         totalPages: Int,
         currentPage: PageNumber,
         autoCropEnabled: Boolean,
+        viewMode: ReadingViewMode = ReadingViewMode.PAGE,
     ) {
         readingStatePort.upsertState(
             ReadingState(
@@ -91,6 +100,7 @@ class OpenDocumentUseCase(
                 totalPages = totalPages,
                 autoCropEnabled = autoCropEnabled,
                 lastOpenedEpochMs = System.currentTimeMillis(),
+                viewMode = viewMode,
             ),
         )
     }

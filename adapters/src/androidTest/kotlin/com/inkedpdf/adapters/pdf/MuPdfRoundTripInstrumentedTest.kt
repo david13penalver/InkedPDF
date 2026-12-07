@@ -7,6 +7,8 @@ import com.artifex.mupdf.fitz.PDFPage
 import com.inkedpdf.adapters.storage.DirectFilesystemGateway
 import com.inkedpdf.domain.engine.AutoCropCalculator
 import com.inkedpdf.domain.engine.PageLayoutAnalyzer
+import com.inkedpdf.domain.engine.PanelKind
+import com.inkedpdf.domain.engine.ReadingPanelPlanner
 import com.inkedpdf.domain.engine.StrokeSimplifier
 import com.inkedpdf.domain.engine.TextSelectionEngine
 import com.inkedpdf.domain.model.*
@@ -262,5 +264,38 @@ class MuPdfRoundTripInstrumentedTest {
         val staged = File(gateway.createStagingOutputPath(DocumentId("d1"))).apply { writeText("LOCAL") }
         val res = gateway.commitLocalFile(refFor(synced), staged.absolutePath, expectedMod, expectedSize, null)
         assertTrue(res is CommitResult.ConflictDetected)
+    }
+
+    @Test
+    fun columnFlowDetectsFullWidthVisualFigureAndSpanningTableOnRealPdf() = runBlocking {
+        val spanningPdf = File(tempFolder.root, "two_col_fullwidth_table_fig.pdf")
+        SyntheticScientificPdfGenerator.generateTwoColFullWidthTableFig(spanningPdf)
+
+        val engine = MuPdfEngineAdapter()
+        val session = engine.open(refFor(spanningPdf), LocalWorkingCopy(spanningPdf.absolutePath, 1L, spanningPdf.length()))
+            .getOrThrow()
+        try {
+            val metrics = engine.getPageMetrics(session.sessionId, PageNumber(0))
+            val layout = engine.extractPageText(session.sessionId, PageNumber(0))
+            val analyzed = PageLayoutAnalyzer.analyze(layout)
+            assertTrue(analyzed.isTwoColumn)
+
+            val visualBands = engine.detectGutterCrossingBands(session.sessionId, PageNumber(0), analyzed.gutterX!!)
+            assertTrue("Expected visual gutter-crossing bands for full-width figure/table", visualBands.isNotEmpty())
+
+            val panels = ReadingPanelPlanner.plan(
+                analyzed = analyzed,
+                baseBox = PdfRect.fromSize(metrics.size),
+                viewportWidthPx = 1860,
+                viewportHeightPx = 2480,
+                visualFullWidthBands = visualBands,
+            )
+            assertEquals(PanelKind.FULL_WIDTH, panels.first().kind)
+            assertEquals(PanelKind.FULL_WIDTH, panels.last().kind)
+            assertTrue(panels.any { it.kind == PanelKind.LEFT_COLUMN })
+            assertTrue(panels.any { it.kind == PanelKind.RIGHT_COLUMN })
+        } finally {
+            engine.close(session.sessionId)
+        }
     }
 }

@@ -7,6 +7,11 @@ enum class ToolMode {
     PAN,
 }
 
+enum class ReadingViewMode {
+    PAGE,
+    COLUMN_FLOW,
+}
+
 enum class SortOrder {
     NAME_ASC,
     MODIFIED_DESC,
@@ -21,6 +26,7 @@ data class ReadingState(
     val totalPages: Int,
     val autoCropEnabled: Boolean,
     val lastOpenedEpochMs: Long,
+    val viewMode: ReadingViewMode = ReadingViewMode.PAGE,
 )
 
 data class RecentDocument(
@@ -99,6 +105,7 @@ sealed interface CommitResult {
 
 data class AppSettings(
     val defaultAutoCrop: Boolean = true,
+    val defaultViewMode: ReadingViewMode = ReadingViewMode.PAGE,
     val defaultTool: ToolMode = ToolMode.HIGHLIGHT,
     val defaultHighlightColor: HighlightColor = HighlightColor.YELLOW,
     val defaultInkColor: InkColor = InkColor.RED,

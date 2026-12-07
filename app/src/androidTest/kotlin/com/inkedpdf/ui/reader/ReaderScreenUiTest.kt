@@ -37,6 +37,7 @@ class ReaderScreenUiTest {
                     state = state,
                     onBack = {},
                     onToggleAutoCrop = { state = state.copy(autoCropEnabled = !state.autoCropEnabled) },
+                    onToggleViewMode = {},
                     onUndo = {},
                     onRedo = {},
                     onSaveNow = {},
@@ -96,6 +97,9 @@ class ReaderScreenUiTest {
         // Toggle Auto-Crop OFF
         composeRule.onNodeWithText("Crop: ON").performClick()
         composeRule.onNodeWithText("Crop: OFF").assertIsDisplayed()
+
+        // Verify View toggle exists without breaking existing bar
+        composeRule.onNodeWithText("View: Page").assertIsDisplayed()
 
         // Switch to Draw mode & toggle finger drawing
         composeRule.onNodeWithText("Draw").performClick()

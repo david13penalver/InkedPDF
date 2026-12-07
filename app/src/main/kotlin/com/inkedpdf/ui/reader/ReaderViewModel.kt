@@ -3,6 +3,7 @@ package com.inkedpdf.ui.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.inkedpdf.domain.engine.AnalyzedPage
+import com.inkedpdf.domain.engine.ReadingPanel
 import com.inkedpdf.domain.model.*
 import com.inkedpdf.domain.port.PreferencesPort
 import com.inkedpdf.domain.usecase.*
@@ -23,6 +24,9 @@ data class ReaderUiState(
     val currentPageIndex: Int = 0,
     val totalPages: Int = 0,
     val autoCropEnabled: Boolean = true,
+    val viewMode: ReadingViewMode = ReadingViewMode.PAGE,
+    val panels: List<ReadingPanel> = emptyList(),
+    val currentPanelIndex: Int = 0,
     val toolMode: ToolMode = ToolMode.HIGHLIGHT,
     val highlightColor: HighlightColor = HighlightColor.YELLOW,
     val inkColor: InkColor = InkColor.RED,
@@ -59,6 +63,7 @@ class ReaderViewModel(
     private val selectTextUseCase: SelectTextUseCase,
     private val manageAnnotationsUseCase: ManageAnnotationsUseCase,
     private val computeAutoCropUseCase: ComputeAutoCropUseCase,
+    private val computeReadingPanelsUseCase: ComputeReadingPanelsUseCase,
     private val saveDocumentUseCase: SaveDocumentUseCase,
     private val preferencesPort: PreferencesPort,
 ) : ViewModel() {
@@ -84,6 +89,7 @@ class ReaderViewModel(
                     if (currentSession == null) {
                         state.copy(
                             autoCropEnabled = settings.defaultAutoCrop,
+                            viewMode = settings.defaultViewMode,
                             toolMode = settings.defaultTool,
                             highlightColor = settings.defaultHighlightColor,
                             inkColor = settings.defaultInkColor,
@@ -113,7 +119,7 @@ class ReaderViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null, documentTitle = documentRef.displayName) }
             closeSessionInternal()
             val settings = preferencesPort.observeSettings().first()
-            val result = openDocumentUseCase.open(documentRef, settings.defaultAutoCrop)
+            val result = openDocumentUseCase.open(documentRef, settings.defaultAutoCrop, settings.defaultViewMode)
             result.fold(
                 onSuccess = { opened ->
                     currentDocRef = documentRef
@@ -127,6 +133,9 @@ class ReaderViewModel(
                             currentPageIndex = opened.initialPage.index,
                             totalPages = opened.session.handle.pageCount,
                             autoCropEnabled = opened.autoCropEnabled,
+                            viewMode = opened.viewMode,
+                            panels = emptyList(),
+                            currentPanelIndex = 0,
                             outline = opened.outline,
                             userZoom = 1f,
                             panOffsetX = 0f,
@@ -178,11 +187,44 @@ class ReaderViewModel(
         }
     }
 
-    fun prevPage() = jumpToPage(_uiState.value.currentPageIndex - 1)
+    fun prevPage() {
+        val s = _uiState.value
+        if (s.viewMode == ReadingViewMode.COLUMN_FLOW && s.currentPanelIndex > 0) {
+            stepPanel(s.currentPanelIndex - 1)
+            return
+        }
+        jumpToPage(s.currentPageIndex - 1, preferLastPanel = s.viewMode == ReadingViewMode.COLUMN_FLOW)
+    }
 
-    fun nextPage() = jumpToPage(_uiState.value.currentPageIndex + 1)
+    fun nextPage() {
+        val s = _uiState.value
+        if (s.viewMode == ReadingViewMode.COLUMN_FLOW && s.currentPanelIndex < s.panels.lastIndex) {
+            stepPanel(s.currentPanelIndex + 1)
+            return
+        }
+        jumpToPage(s.currentPageIndex + 1, preferLastPanel = false)
+    }
 
-    fun jumpToPage(targetIndex: Int) {
+    private fun stepPanel(targetPanelIdx: Int) {
+        val panels = _uiState.value.panels
+        if (panels.isEmpty()) return
+        val clamped = targetPanelIdx.coerceIn(0, panels.lastIndex)
+        if (clamped == _uiState.value.currentPanelIndex) return
+        _uiState.update {
+            it.copy(
+                currentPanelIndex = clamped,
+                userZoom = 1f,
+                panOffsetX = 0f,
+                panOffsetY = 0f,
+                selectedHighlight = null,
+                previewHighlightQuads = emptyList(),
+                previewInkPoints = emptyList(),
+            )
+        }
+        loadCurrentPage()
+    }
+
+    fun jumpToPage(targetIndex: Int, preferLastPanel: Boolean = false) {
         val session = currentSession ?: return
         val maxIdx = (session.handle.pageCount - 1).coerceAtLeast(0)
         val clamped = targetIndex.coerceIn(0, maxIdx)
@@ -190,6 +232,8 @@ class ReaderViewModel(
         _uiState.update {
             it.copy(
                 currentPageIndex = clamped,
+                currentPanelIndex = 0,
+                panels = emptyList(),
                 userZoom = 1f,
                 panOffsetX = 0f,
                 panOffsetY = 0f,
@@ -199,7 +243,7 @@ class ReaderViewModel(
             )
         }
         persistProgress()
-        loadCurrentPage()
+        loadCurrentPage(preferLastPanel = preferLastPanel)
     }
 
     fun toggleAutoCrop() {
@@ -207,10 +251,35 @@ class ReaderViewModel(
         _uiState.update {
             it.copy(
                 autoCropEnabled = next,
+                currentPanelIndex = 0,
+                panels = emptyList(),
                 userZoom = 1f,
                 panOffsetX = 0f,
                 panOffsetY = 0f,
                 selectedHighlight = null,
+            )
+        }
+        persistProgress()
+        loadCurrentPage()
+    }
+
+    fun toggleViewMode() {
+        val next = if (_uiState.value.viewMode == ReadingViewMode.PAGE) {
+            ReadingViewMode.COLUMN_FLOW
+        } else {
+            ReadingViewMode.PAGE
+        }
+        _uiState.update {
+            it.copy(
+                viewMode = next,
+                currentPanelIndex = 0,
+                panels = emptyList(),
+                userZoom = 1f,
+                panOffsetX = 0f,
+                panOffsetY = 0f,
+                selectedHighlight = null,
+                previewHighlightQuads = emptyList(),
+                previewInkPoints = emptyList(),
             )
         }
         persistProgress()
@@ -565,7 +634,7 @@ class ReaderViewModel(
         }
     }
 
-    private fun loadCurrentPage() {
+    private fun loadCurrentPage(preferLastPanel: Boolean = false) {
         val session = currentSession ?: return
         val page = PageNumber(_uiState.value.currentPageIndex)
         val vw = viewportW.coerceAtLeast(1080)
@@ -574,16 +643,40 @@ class ReaderViewModel(
         renderJob?.cancel()
         renderJob = viewModelScope.launch {
             val metrics = renderPageUseCase.getMetrics(session.sessionId, page)
-            val cropBox = computeAutoCropUseCase.getCropBox(
+            val baseCropBox = computeAutoCropUseCase.getCropBox(
                 sessionId = session.sessionId,
                 page = page,
                 pageSize = metrics.size,
                 autoCropEnabled = _uiState.value.autoCropEnabled,
             )
             val s = _uiState.value
+            val (plannedPanels, panelIdx, activeCropBox) = if (s.viewMode == ReadingViewMode.COLUMN_FLOW) {
+                val analyzed = ensureAnalyzedPage()
+                val planned = if (analyzed != null) {
+                    computeReadingPanelsUseCase.planPanels(
+                        sessionId = session.sessionId,
+                        page = page,
+                        analyzedPage = analyzed,
+                        baseBox = baseCropBox.rect,
+                        viewportWidthPx = vw,
+                        viewportHeightPx = vh,
+                    )
+                } else {
+                    emptyList()
+                }
+                if (planned.isNotEmpty()) {
+                    val idx = if (preferLastPanel) planned.lastIndex else s.currentPanelIndex.coerceIn(0, planned.lastIndex)
+                    Triple(planned, idx, CropBox(planned[idx].rect, isAutoDetected = true))
+                } else {
+                    Triple(emptyList(), 0, baseCropBox)
+                }
+            } else {
+                Triple(emptyList(), 0, baseCropBox)
+            }
+
             val transform = ViewportTransform.create(
                 pageSize = metrics.size,
-                cropBox = cropBox,
+                cropBox = activeCropBox,
                 viewportWidthPx = vw,
                 viewportHeightPx = vh,
                 userZoom = s.userZoom,
@@ -595,7 +688,7 @@ class ReaderViewModel(
             val bitmap = renderPageUseCase.render(
                 sessionId = session.sessionId,
                 page = page,
-                cropBox = cropBox,
+                cropBox = activeCropBox,
                 targetWidthPx = renderW,
                 targetHeightPx = renderH,
             )
@@ -605,7 +698,9 @@ class ReaderViewModel(
                 it.copy(
                     pageBitmap = bitmap,
                     pageSize = metrics.size,
-                    activeCropBox = cropBox,
+                    activeCropBox = activeCropBox,
+                    panels = plannedPanels,
+                    currentPanelIndex = panelIdx,
                     viewportTransform = transform,
                     pageAnnotations = annots,
                 )
@@ -662,6 +757,7 @@ class ReaderViewModel(
                 totalPages = session.handle.pageCount,
                 currentPage = PageNumber(s.currentPageIndex),
                 autoCropEnabled = s.autoCropEnabled,
+                viewMode = s.viewMode,
             )
         }
     }

@@ -20,6 +20,11 @@ interface PdfEnginePort {
 
     suspend fun extractPageText(sessionId: SessionId, page: PageNumber): PageTextLayout
     suspend fun detectContentBounds(sessionId: SessionId, page: PageNumber): PdfRect?
+    suspend fun detectGutterCrossingBands(
+        sessionId: SessionId,
+        page: PageNumber,
+        gutterX: Float,
+    ): List<com.inkedpdf.domain.engine.YInterval> = emptyList()
     suspend fun getOutline(sessionId: SessionId): List<OutlineItem>
 
     suspend fun getAnnotations(sessionId: SessionId, page: PageNumber): List<PageAnnotation>

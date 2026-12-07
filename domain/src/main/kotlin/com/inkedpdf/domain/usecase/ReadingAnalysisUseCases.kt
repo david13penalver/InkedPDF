@@ -51,3 +51,29 @@ class ComputeAutoCropUseCase(
         calculator.reset()
     }
 }
+
+class ComputeReadingPanelsUseCase(
+    private val pdfEngine: PdfEnginePort,
+) {
+    suspend fun planPanels(
+        sessionId: SessionId,
+        page: PageNumber,
+        analyzedPage: AnalyzedPage,
+        baseBox: PdfRect,
+        viewportWidthPx: Int,
+        viewportHeightPx: Int,
+    ): List<ReadingPanel> {
+        val visualBands = if (analyzedPage.isTwoColumn && analyzedPage.gutterX != null) {
+            pdfEngine.detectGutterCrossingBands(sessionId, page, analyzedPage.gutterX)
+        } else {
+            emptyList()
+        }
+        return ReadingPanelPlanner.plan(
+            analyzed = analyzedPage,
+            baseBox = baseBox,
+            viewportWidthPx = viewportWidthPx,
+            viewportHeightPx = viewportHeightPx,
+            visualFullWidthBands = visualBands,
+        )
+    }
+}

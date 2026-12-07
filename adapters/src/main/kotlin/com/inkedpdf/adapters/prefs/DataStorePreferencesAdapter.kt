@@ -17,6 +17,7 @@ class DataStorePreferencesAdapter(
 
     private object Keys {
         val DEFAULT_AUTO_CROP = booleanPreferencesKey("default_auto_crop")
+        val DEFAULT_VIEW_MODE = stringPreferencesKey("default_view_mode")
         val DEFAULT_TOOL = stringPreferencesKey("default_tool")
         val DEFAULT_HIGHLIGHT_COLOR = stringPreferencesKey("default_highlight_color")
         val DEFAULT_INK_COLOR = stringPreferencesKey("default_ink_color")
@@ -31,6 +32,9 @@ class DataStorePreferencesAdapter(
         context.settingsDataStore.data.map { prefs ->
             AppSettings(
                 defaultAutoCrop = prefs[Keys.DEFAULT_AUTO_CROP] ?: true,
+                defaultViewMode = prefs[Keys.DEFAULT_VIEW_MODE]
+                    ?.let { runCatching { ReadingViewMode.valueOf(it) }.getOrNull() }
+                    ?: ReadingViewMode.PAGE,
                 defaultTool = prefs[Keys.DEFAULT_TOOL]?.let { runCatching { ToolMode.valueOf(it) }.getOrNull() }
                     ?: ToolMode.HIGHLIGHT,
                 defaultHighlightColor = prefs[Keys.DEFAULT_HIGHLIGHT_COLOR]
@@ -53,6 +57,9 @@ class DataStorePreferencesAdapter(
         context.settingsDataStore.edit { prefs ->
             val current = AppSettings(
                 defaultAutoCrop = prefs[Keys.DEFAULT_AUTO_CROP] ?: true,
+                defaultViewMode = prefs[Keys.DEFAULT_VIEW_MODE]
+                    ?.let { runCatching { ReadingViewMode.valueOf(it) }.getOrNull() }
+                    ?: ReadingViewMode.PAGE,
                 defaultTool = prefs[Keys.DEFAULT_TOOL]?.let { runCatching { ToolMode.valueOf(it) }.getOrNull() }
                     ?: ToolMode.HIGHLIGHT,
                 defaultHighlightColor = prefs[Keys.DEFAULT_HIGHLIGHT_COLOR]
@@ -71,6 +78,7 @@ class DataStorePreferencesAdapter(
             )
             val updated = transform(current)
             prefs[Keys.DEFAULT_AUTO_CROP] = updated.defaultAutoCrop
+            prefs[Keys.DEFAULT_VIEW_MODE] = updated.defaultViewMode.name
             prefs[Keys.DEFAULT_TOOL] = updated.defaultTool.name
             prefs[Keys.DEFAULT_HIGHLIGHT_COLOR] = updated.defaultHighlightColor.name
             prefs[Keys.DEFAULT_INK_COLOR] = updated.defaultInkColor.name

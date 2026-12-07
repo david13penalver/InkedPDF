@@ -11,9 +11,12 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.inkedpdf.domain.model.DocumentId
 import com.inkedpdf.domain.model.FolderEntry
 import com.inkedpdf.domain.model.ReadingState
+import com.inkedpdf.domain.model.ReadingViewMode
 import com.inkedpdf.domain.model.RecentDocument
 import com.inkedpdf.domain.port.ReadingStatePort
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +32,7 @@ data class ReadingStateEntity(
     @ColumnInfo(name = "total_pages") val totalPages: Int,
     @ColumnInfo(name = "auto_crop_enabled") val autoCropEnabled: Boolean,
     @ColumnInfo(name = "last_opened_epoch_ms") val lastOpenedEpochMs: Long,
+    @ColumnInfo(name = "view_mode", defaultValue = "PAGE") val viewMode: String = ReadingViewMode.PAGE.name,
 )
 
 @Entity(tableName = "root_folders")
@@ -66,7 +70,7 @@ interface RootFolderDao {
 
 @Database(
     entities = [ReadingStateEntity::class, RootFolderEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class InkedPdfDatabase : RoomDatabase() {
@@ -74,8 +78,15 @@ abstract class InkedPdfDatabase : RoomDatabase() {
     abstract fun rootFolderDao(): RootFolderDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reading_state ADD COLUMN view_mode TEXT NOT NULL DEFAULT 'PAGE'")
+            }
+        }
+
         fun create(context: Context): InkedPdfDatabase =
             Room.databaseBuilder(context.applicationContext, InkedPdfDatabase::class.java, "inkedpdf.db")
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }
@@ -97,6 +108,7 @@ class RoomReadingStateAdapter(
                 totalPages = state.totalPages,
                 autoCropEnabled = state.autoCropEnabled,
                 lastOpenedEpochMs = state.lastOpenedEpochMs,
+                viewMode = state.viewMode.name,
             ),
         )
     }
@@ -125,6 +137,7 @@ class RoomReadingStateAdapter(
         totalPages = totalPages,
         autoCropEnabled = autoCropEnabled,
         lastOpenedEpochMs = lastOpenedEpochMs,
+        viewMode = runCatching { ReadingViewMode.valueOf(viewMode) }.getOrDefault(ReadingViewMode.PAGE),
     )
 }
 

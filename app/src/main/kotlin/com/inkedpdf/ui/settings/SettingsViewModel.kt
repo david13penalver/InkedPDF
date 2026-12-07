@@ -17,6 +17,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     fun setDefaultAutoCrop(enabled: Boolean) = update { it.copy(defaultAutoCrop = enabled) }
+    fun setDefaultViewMode(mode: ReadingViewMode) = update { it.copy(defaultViewMode = mode) }
     fun setDefaultTool(tool: ToolMode) = update { it.copy(defaultTool = tool) }
     fun setDefaultHighlightColor(color: HighlightColor) = update { it.copy(defaultHighlightColor = color) }
     fun setDefaultInkColor(color: InkColor) = update { it.copy(defaultInkColor = color) }

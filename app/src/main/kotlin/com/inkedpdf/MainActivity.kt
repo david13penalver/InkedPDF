@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                     selectTextUseCase = container.selectTextUseCase,
                     manageAnnotationsUseCase = container.manageAnnotationsUseCase,
                     computeAutoCropUseCase = container.computeAutoCropUseCase,
+                    computeReadingPanelsUseCase = container.computeReadingPanelsUseCase,
                     saveDocumentUseCase = container.saveDocumentUseCase,
                     preferencesPort = container.preferencesPort,
                 ) as T
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                                 navigateTo(AppRoute.LIBRARY)
                             },
                             onToggleAutoCrop = readerVm::toggleAutoCrop,
+                            onToggleViewMode = readerVm::toggleViewMode,
                             onUndo = readerVm::undo,
                             onRedo = readerVm::redo,
                             onSaveNow = { readerVm.saveNow() },
@@ -173,6 +175,7 @@ class MainActivity : ComponentActivity() {
                                 runCatching { startActivity(intent) }
                             },
                             onToggleDefaultAutoCrop = settingsVm::setDefaultAutoCrop,
+                            onSelectDefaultViewMode = settingsVm::setDefaultViewMode,
                             onToggleAllowFingerDrawing = settingsVm::setAllowFingerDrawing,
                             onToggleTwoFingerSwipe = settingsVm::setTwoFingerSwipePagination,
                             onToggleHardwareKeys = settingsVm::setHardwareKeyPagination,

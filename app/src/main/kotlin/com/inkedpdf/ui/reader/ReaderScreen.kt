@@ -31,6 +31,7 @@ fun ReaderScreen(
     state: ReaderUiState,
     onBack: () -> Unit,
     onToggleAutoCrop: () -> Unit,
+    onToggleViewMode: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSaveNow: () -> Unit,
@@ -94,6 +95,13 @@ fun ReaderScreen(
                         text = if (state.autoCropEnabled) "Crop: ON" else "Crop: OFF",
                         selected = state.autoCropEnabled,
                         onClick = onToggleAutoCrop,
+                        minHeight = 40.dp,
+                        fontSize = 13.sp,
+                    )
+                    EInkButton(
+                        text = if (state.viewMode == ReadingViewMode.COLUMN_FLOW) "View: Col" else "View: Page",
+                        selected = state.viewMode == ReadingViewMode.COLUMN_FLOW,
+                        onClick = onToggleViewMode,
                         minHeight = 40.dp,
                         fontSize = 13.sp,
                     )
@@ -242,6 +250,10 @@ fun ReaderScreen(
                     onDismissSelectedHighlight = onDismissSelectedHighlight,
                 )
 
+                val canPrev = state.currentPageIndex > 0 ||
+                    (state.viewMode == ReadingViewMode.COLUMN_FLOW && state.currentPanelIndex > 0)
+                val canNext = state.currentPageIndex < state.totalPages - 1 ||
+                    (state.viewMode == ReadingViewMode.COLUMN_FLOW && state.currentPanelIndex < state.panels.lastIndex)
                 // Always-available corner pagination buttons in Focus Mode (chrome hidden)
                 if (!state.isChromeVisible) {
                     Row(
@@ -253,12 +265,12 @@ fun ReaderScreen(
                     ) {
                         EInkButton(
                             text = "◀",
-                            enabled = state.currentPageIndex > 0,
+                            enabled = canPrev,
                             onClick = onPrevPage,
                         )
                         EInkButton(
                             text = "▶",
-                            enabled = state.currentPageIndex < state.totalPages - 1,
+                            enabled = canNext,
                             onClick = onNextPage,
                         )
                     }
@@ -267,6 +279,10 @@ fun ReaderScreen(
 
             if (state.isChromeVisible) {
                 EInkDivider()
+                val canPrev = state.currentPageIndex > 0 ||
+                    (state.viewMode == ReadingViewMode.COLUMN_FLOW && state.currentPanelIndex > 0)
+                val canNext = state.currentPageIndex < state.totalPages - 1 ||
+                    (state.viewMode == ReadingViewMode.COLUMN_FLOW && state.currentPanelIndex < state.panels.lastIndex)
                 // Bottom Pagination Bar
                 Row(
                     modifier = Modifier
@@ -277,7 +293,7 @@ fun ReaderScreen(
                 ) {
                     EInkButton(
                         text = "◀ Prev",
-                        enabled = state.currentPageIndex > 0,
+                        enabled = canPrev,
                         onClick = onPrevPage,
                         minHeight = 48.dp,
                     )
@@ -288,8 +304,13 @@ fun ReaderScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         val zoomPct = (state.userZoom * 100).toInt()
+                        val panelTag = if (state.viewMode == ReadingViewMode.COLUMN_FLOW && state.panels.isNotEmpty()) {
+                            "  [${state.currentPanelIndex + 1}/${state.panels.size}]"
+                        } else {
+                            ""
+                        }
                         Text(
-                            text = "Page ${state.currentPageIndex + 1} / ${state.totalPages.coerceAtLeast(1)}  ($zoomPct%)",
+                            text = "Page ${state.currentPageIndex + 1} / ${state.totalPages.coerceAtLeast(1)}$panelTag  ($zoomPct%)",
                             color = EInkColors.Foreground,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -297,7 +318,7 @@ fun ReaderScreen(
                     }
                     EInkButton(
                         text = "Next ▶",
-                        enabled = state.currentPageIndex < state.totalPages - 1,
+                        enabled = canNext,
                         onClick = onNextPage,
                         minHeight = 48.dp,
                     )

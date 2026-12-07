@@ -159,6 +159,7 @@ class RotationEdgeCaseSteps {
             SelectTextUseCase(engine),
             ManageAnnotationsUseCase(engine),
             ComputeAutoCropUseCase(engine),
+            ComputeReadingPanelsUseCase(engine),
             SaveDocumentUseCase(engine, storage),
             prefs,
         )

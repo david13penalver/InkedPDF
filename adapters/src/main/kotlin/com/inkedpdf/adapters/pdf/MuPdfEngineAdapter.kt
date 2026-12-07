@@ -15,6 +15,8 @@ import com.artifex.mupdf.fitz.Point
 import com.artifex.mupdf.fitz.Rect
 import com.artifex.mupdf.fitz.StructuredText
 import com.artifex.mupdf.fitz.android.AndroidDrawDevice
+import com.inkedpdf.domain.engine.ReadingPanelPlanner
+import com.inkedpdf.domain.engine.YInterval
 import com.inkedpdf.domain.model.*
 import com.inkedpdf.domain.port.PdfEnginePort
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -256,6 +258,51 @@ class MuPdfEngineAdapter(
                 fitzPage.destroy()
             }
         }
+
+    override suspend fun detectGutterCrossingBands(
+        sessionId: SessionId,
+        page: PageNumber,
+        gutterX: Float,
+    ): List<YInterval> = withContext(nativeDispatcher) {
+        val entry = requireSession(sessionId)
+        val fitzPage = entry.document.loadPage(page.index)
+        try {
+            val bounds = fitzPage.bounds
+            val scale = 48f / 72f
+            val matrix = Matrix(scale, 0f, 0f, scale, -bounds.x0 * scale, -bounds.y0 * scale)
+            val pixmap = fitzPage.toPixmap(matrix, ColorSpace.DeviceGray, false)
+            try {
+                val w = pixmap.width
+                val h = pixmap.height
+                val stride = pixmap.stride
+                val samples = pixmap.samples
+                if (w <= 0 || h <= 0 || samples.isEmpty()) return@withContext emptyList()
+
+                val stripMinX = ((gutterX - 3f) * scale).toInt().coerceIn(0, w - 1)
+                val stripMaxX = ((gutterX + 3f) * scale).toInt().coerceIn(stripMinX, w - 1)
+                val rawIntervals = mutableListOf<YInterval>()
+                for (y in 0 until h) {
+                    val rowOffset = y * stride
+                    var hasInk = false
+                    for (x in stripMinX..stripMaxX) {
+                        val luma = samples[rowOffset + x].toInt() and 0xFF
+                        if (luma < 248) {
+                            hasInk = true
+                            break
+                        }
+                    }
+                    if (hasInk) {
+                        rawIntervals += YInterval(y / scale, (y + 1) / scale)
+                    }
+                }
+                ReadingPanelPlanner.mergeIntervals(rawIntervals, maxGapPt = 16f)
+            } finally {
+                pixmap.destroy()
+            }
+        } finally {
+            fitzPage.destroy()
+        }
+    }
 
     override suspend fun getOutline(sessionId: SessionId): List<OutlineItem> =
         withContext(nativeDispatcher) {

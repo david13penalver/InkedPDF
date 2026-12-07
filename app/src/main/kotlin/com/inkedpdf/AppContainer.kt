@@ -25,6 +25,7 @@ class AppContainer(context: Context) {
     val selectTextUseCase = SelectTextUseCase(pdfEnginePort)
     val manageAnnotationsUseCase = ManageAnnotationsUseCase(pdfEnginePort)
     val computeAutoCropUseCase = ComputeAutoCropUseCase(pdfEnginePort)
+    val computeReadingPanelsUseCase = ComputeReadingPanelsUseCase(pdfEnginePort)
     val saveDocumentUseCase = SaveDocumentUseCase(pdfEnginePort, storagePort)
 }
 
